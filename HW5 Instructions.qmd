@@ -1,0 +1,206 @@
+---
+title: "HW5 Solutions"
+author: "Valerija Scicko"
+editor: visual
+format:
+  pdf:
+    embed-resources: true
+    code-fold: true 
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+# The Office
+
+Let's return to *The Office* and the question of how many times they said "that's what she said". Now we can use n-grams to help us with the searching. Recall that the text is in the [schrute](https://cran.r-project.org/web/packages/schrute/index.html) package on CRAN.
+
+```{r}
+library(tidyverse)
+library(tidytext)
+library(schrute)
+```
+
+```{r}
+office <- theoffice
+```
+
+Do the following: (please label each section with the same number as listed here)
+
+1.  Count the number of [lines]{.underline} in which "that's what she said" is said in *The Office* (yes, we discussed this previously)
+
+    ## 1: Count Lines That have "that's what she said"
+
+    ```{r}
+    office |> 
+      filter(str_detect(tolower(text), "that's what she said")) |> 
+      nrow()
+    ```
+
+2.  Confirm that you get the same result when using `ngram4`, a variable which is an ngram of size 4 (4 words at a time).
+
+    ## 2. Confirm Using ngram4
+
+    ```{r}
+    office |> 
+      mutate(line_id = row_number()) |> 
+      unnest_tokens(ngram4, text, token = "ngrams", n = 4) |> 
+      filter(str_detect(ngram4, "that's what she said")) |> 
+      pull(line_id) |> 
+      n_distinct()
+    ```
+
+3.  Explore whether "that's what she" included in `ngram4` allows you to determine any additional phrases that should be included.
+
+    ## 3. Explore "that's what she" in ngram
+
+    ```{r}
+    office |> 
+      mutate(line_id = row_number()) |> 
+      unnest_tokens(ngram4, text, token = "ngrams", n = 4) |> 
+      filter(str_detect(ngram4, "^that's what she\\b")) |> 
+      count(ngram4, sort = TRUE) 
+    ```
+
+    Accrding to the ngram "thats what she said" phrase has been used 35 time which is two more times than 33 as what I found originally.
+
+4.  Explore whether "what she said" included in `ngram4` allows you to determine any additional phrases that should be included.
+
+    ## 4. Explore "what she said" in ngram4
+
+    ```{r}
+    office |> 
+      mutate(line_id = row_number()) |> 
+      unnest_tokens(ngram4, text, token = "ngrams", n = 4) |> 
+      filter(str_detect(ngram4, "^that's what she")) |> 
+      count(ngram4, sort = TRUE)
+    ```
+
+5.  Print all the [unique]{.underline} lines that contain the words "that", "what", "she" and "said", but do NOT contain the string "that's what she said". Decide whether any of these lines should be included as saying "that's what she said".
+
+    ## 5. Lines With All Four Words But NOT the Exact Phrase
+
+    ```{r}
+    office |> 
+      filter(
+        str_detect(tolower(text), "\\bthat\\b"),
+        str_detect(tolower(text), "\\bwhat\\b"),
+        str_detect(tolower(text), "\\bshe\\b"),
+        str_detect(tolower(text), "\\bsaid\\b"),
+        !str_detect(tolower(text), "that's what she said")
+      ) |> 
+      distinct(text, .keep_all = TRUE) |> 
+      select(season, episode, character, text)
+    ```
+
+    > There were seven lines with those four words, but none of them were actually the joke. So I did not add any new lines.
+
+6.  Create a frequency distribution of X, where X is determined from the third word in "that's what X said".
+
+    ## 6. Frequency Distribution of X in "that's what X said"
+
+    ```{r}
+    office |> 
+      unnest_tokens(ngram4, text, token = "ngrams", n = 4) |> 
+      filter(str_detect(ngram4, "^that's what .+ said$")) |> 
+      mutate(third_word = word(ngram4, 3)) |> 
+      count(third_word, sort = TRUE)
+    ```
+
+    ```{r}
+    office |> 
+      unnest_tokens(ngram4, text, token = "ngrams", n = 4) |> 
+      filter(str_detect(ngram4, "^that's what .+ said$")) |> 
+      mutate(third_word = word(ngram4, 3)) |> 
+      count(third_word, sort = TRUE) |> 
+      ggplot(aes(x = reorder(third_word, n), y = n)) +
+      geom_col(fill = "blue") +
+      coord_flip() +
+      labs(
+        title = "Frequency of X in \"that's what X said\"",
+        x = "Third Word (X)",
+        y = "Count"
+      ) +
+      theme_minimal()
+
+    ```
+
+    Looking at the words frequency we see how that the word she is used the most words for finding which third word is used the most which is 35 times.
+
+7.  Add a categorical variable to the *original* data that takes a value that equals 0 if it was not identified in your work above, 1 if the line says "that's what she said", otherwise it should say 3 if you identified it from starting with "that's what she", otherwise it should say 4 if you identified it from ending with "what she said", otherwise if should say 5 if you identified it in part 5, otherwise it should say 6 if you identified it in part 6. In part 6, you are welcome to make a judgment call about which third words you want to count as similar to "that's what she said" (but you should clearly state which ones you have chosen).
+
+    ## 7. Add Categorical Variable to Original Data
+
+    ```{r}
+    office_id <- office |> 
+      mutate(line_id = row_number(),
+             text_lower = tolower(text))
+
+    office_ngrams <- office_id |> 
+      unnest_tokens(ngram4, text_lower, token = "ngrams", n = 4)
+
+    ids_1 <- office_id |> 
+      filter(str_detect(text_lower, "that's what she said")) |> 
+      pull(line_id)
+
+    ids_3 <- office_ngrams |> 
+      filter(str_detect(ngram4, "^that's what she"),
+             !str_detect(ngram4, "that's what she said")) |> 
+      pull(line_id) |> unique() |> setdiff(ids_1)
+
+    ids_4 <- office_ngrams |> 
+      filter(str_detect(ngram4, "what she said$"),
+             !str_detect(ngram4, "that's what she said")) |> 
+      pull(line_id) |> unique() |> setdiff(c(ids_1, ids_3))
+
+    ids_5 <- office_id |> 
+      filter(
+        str_detect(text_lower, "\\bthat\\b"),
+        str_detect(text_lower, "\\bwhat\\b"),
+        str_detect(text_lower, "\\bshe\\b"),
+        str_detect(text_lower, "\\bsaid\\b"),
+        !str_detect(text_lower, "that's what she said")
+      ) |> 
+      pull(line_id) |> unique() |> setdiff(c(ids_1, ids_3, ids_4))
+
+    ids_6 <- office_ngrams |> 
+      filter(str_detect(ngram4, "^that's what .+ said$"),
+             !str_detect(ngram4, "that's what she said")) |> 
+      pull(line_id) |> unique() |> setdiff(c(ids_1, ids_3, ids_4, ids_5))
+
+    office_final <- office_id |> 
+      mutate(category = case_when(
+        line_id %in% ids_1 ~ 1,
+        line_id %in% ids_3 ~ 3,
+        line_id %in% ids_4 ~ 4,
+        line_id %in% ids_5 ~ 5,
+        line_id %in% ids_6 ~ 6,
+        TRUE ~ 0
+      )) |> 
+      select(-text_lower)
+
+    office_final |> 
+      filter(category != 0) |> 
+      select(season, episode, character, text, category)
+    ```
+
+    For this sections I used AI tools chatgpt and claude as I was having issues running my code so I used it to debug my syntax errors.
+
+8.  Create a frequency distribution of the new variable you created in part 7.
+
+    ## 8. Frequency Distribution 
+
+    ```{r}
+    office_final |> count(category)
+    ```
+
+```{r}
+office_final |> 
+  filter(category != 0) |>
+  count(category) |> 
+  ggplot(aes(x = factor(category), y = n)) +
+  geom_col(fill = "red") +
+  labs(title = "Frequency of category variable", x = "category", y = "count") +
+  theme_minimal()
+```
