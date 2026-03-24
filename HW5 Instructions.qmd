@@ -63,7 +63,11 @@ Do the following: (please label each section with the same number as listed here
       count(ngram4, sort = TRUE) 
     ```
 
+<<<<<<< HEAD
     According to the ngram "thats what she said" phrase has been used 35 time which is two more times than 33 as what I found originally.
+=======
+    Accrding to the ngram "thats what she said" phrase has been used 35 time which is two more times than 33 as what I found originally.
+>>>>>>> ca9f6862eaa6faa812d42143b24a8aed4598d211
 
 4.  Explore whether "what she said" included in `ngram4` allows you to determine any additional phrases that should be included.
 
@@ -189,7 +193,11 @@ Do the following: (please label each section with the same number as listed here
 
 8.  Create a frequency distribution of the new variable you created in part 7.
 
+<<<<<<< HEAD
     ## 8. Frequency Distribution
+=======
+    ## 8. Frequency Distribution 
+>>>>>>> ca9f6862eaa6faa812d42143b24a8aed4598d211
 
     ```{r}
     office_final |> count(category)
